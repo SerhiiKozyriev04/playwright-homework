@@ -1,0 +1,55 @@
+name: Playwright Tests in Docker
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feature/playwright-github-actions-docker
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t playwright-homework:1.65.1 .
+
+      - name: Check Docker image
+        run: docker images playwright-homework
+
+      - name: Check Playwright version
+        run: docker run --rm playwright-homework:1.65.1 npx playwright --version
+
+      - name: Run Playwright tests in Docker
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          HTTP_USERNAME: ${{ secrets.HTTP_USERNAME }}
+          HTTP_PASSWORD: ${{ secrets.HTTP_PASSWORD }}
+          USER_EMAIL: ${{ secrets.USER_EMAIL }}
+          USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
+        run: |
+          mkdir -p playwright-report test-results
+          docker run --rm --ipc=host \
+            -e BASE_URL \
+            -e HTTP_USERNAME \
+            -e HTTP_PASSWORD \
+            -e USER_EMAIL \
+            -e USER_PASSWORD \
+            -v "$PWD/playwright-report:/app/playwright-report" \
+            -v "$PWD/test-results:/app/test-results" \
+            playwright-homework:1.65.1
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
